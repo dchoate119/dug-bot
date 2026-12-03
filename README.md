@@ -85,8 +85,8 @@ pan angle is back to zero. Target heading = IMU yaw + pan angle.
 - [x] Check board resources (3.6 GB RAM, 4 cores, 14 GB disk free)
 
 ### Phase 1: LLM
-- [ ] Add the LLM Brick; download Qwen3.5-0.8B
-- [ ] Hello test: one `chat()` call, log the reply and time
+- [x] Add the LLM Brick; download Qwen3.5-0.8B
+- [x] Hello test: one `chat()` call, log the reply and time
 - [ ] Stub skills that only log their calls
 - [ ] System prompt: Dug persona, rules, `cannot_do`
 - [ ] `tests/commands.json`: ~20 commands (easy, multi-step, impossible)
