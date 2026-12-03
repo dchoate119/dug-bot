@@ -1,15 +1,16 @@
 import time
 
+from arduino.app_bricks.llm import LargeLanguageModel
 from arduino.app_utils import App
 
-print("Hello world!")
+llm = LargeLanguageModel()
 
 
-def loop():
-    """This function is called repeatedly by the App framework."""
-    # You can replace this with any code you want your App to run repeatedly.
-    time.sleep(10)
+def hello():
+    start = time.time()
+    reply = llm.chat("Hi! Who are you?")
+    print(f"Reply ({time.time() - start:.1f} s): {reply}")
+    raise StopIteration  # run once
 
 
-# See: https://docs.arduino.cc/software/app-lab/tutorials/getting-started/#app-run
-App.run(user_loop=loop)
+App.run(user_loop=hello)
