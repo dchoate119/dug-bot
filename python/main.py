@@ -1,18 +1,28 @@
+import json
+import re
 import time
+from pathlib import Path
 
-from arduino.app_bricks.llm import LargeLanguageModel
 from arduino.app_utils import App
 
-from skills import led_text, mqtt_reply
+from brain import llm
 
-llm = LargeLanguageModel(temperature=0, max_tokens=100, tools=[led_text, mqtt_reply])
+TESTS = Path(__file__).parent.parent / "tests" / "commands.json"
 
 
-def run_once():
-    start = time.time()
-    reply = llm.chat("Write Hi on the LED matrix and then tell me over MQTT that you are done.")
-    print(f"Reply ({time.time() - start:.1f} s): {reply}")
+def run_tests():
+    tests = json.loads(TESTS.read_text())
+    passed = 0
+    for t in tests:
+        start = time.time()
+        reply = llm.chat(t["command"])
+        got = re.findall(r"^\s*(\w+)\(", reply, re.MULTILINE)  # skill names, in order
+        ok = got == t["expect"]
+        passed += ok
+        print(f"{'PASS' if ok else 'FAIL'} ({time.time() - start:.1f} s) {t['command']}")
+        print(f"  got {got}, expected {t['expect']}")
+    print(f"Score: {passed}/{len(tests)}")
     raise StopIteration  # run once
 
 
-App.run(user_loop=run_once)
+App.run(user_loop=run_tests)
