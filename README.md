@@ -8,29 +8,27 @@ through an LLM on the UNO Q, does the task and reports back.
 ## How it works
 
 ```
-MQTT cmd → main.py → LLM Brick → skill calls → MCU (motors, LED, IMU) / detector → MQTT reply
+MQTT cmd → main.py → LLM Brick → plan (skill calls as text) → brain.run() → skills → MQTT reply
 ```
 
-- The LLM only turns a command into skill calls. Following a person is a fast control loop that doesn't use the LLM.
+- The LLM writes its whole plan in one go, one skill call per line. `brain.run()` reads the lines and runs them; the model's text is never executed as code.
+- `{yaw}` in a message is filled in by our code from `get_yaw()`.
+- Following a person is a fast control loop that doesn't use the LLM.
 - `/status` is answered directly by the app, without the LLM.
-- Every skill call is checked before it runs. Unknown skills or bad arguments mean nothing runs.
 
 ## Open questions
 
 - Exact reply and status MQTT topics
-- Phase 1 accuracy target (set after the first model run)
 - Pan actuator for the rotating camera base: servo or stepper
 
 ## LLM
 
-Arduino's LLM Brick (`arduino:llm`) runs llama.cpp on the board. We test both UNO Q models and keep the better one:
+Arduino's LLM Brick (`arduino:llm`) runs llama.cpp on the board. We use **Qwen3.5-0.8B**.
 
-| Model | File | Est. RAM |
+| Model | File | RAM |
 | --- | --- | --- |
-| Qwen3.5-0.8B (Q4_0) | 507 MB | ~0.6–0.8 GB |
-| Gemma 3 1B (Q4_0) | 722 MB | ~0.8–1.0 GB |
-
-Fallbacks: load our own GGUF into the Brick, or run llama.cpp ourselves.
+| **Qwen3.5-0.8B (Q4_0)** | 507 MB | ~420–500 MB (measured) |
+| Gemma 3 1B (Q4_0) | 722 MB | ~0.8–1.0 GB (estimate) |
 
 ## Skills
 
@@ -38,10 +36,10 @@ Fallbacks: load our own GGUF into the Brick, or run llama.cpp ourselves.
 | --- | --- | --- |
 | `mqtt_reply(message)` | Send a message back | 2 |
 | `led_text(text)` | Scroll text on the LED matrix | 2 |
-| `get_yaw()` | Current heading from the IMU | 2 |
+| `get_yaw()` | Current heading from the IMU (called by our code for `{yaw}`) | 2 |
 | `cannot_do(reason)` | Explain why a request can't be done | 2 |
 | `drive(speed, seconds)` | Drive forward or back | 2 |
-| `turn(degrees)` | Turn in place using IMU yaw | 2 |
+| `turn_left(degrees)` / `turn_right(degrees)` | Turn in place using IMU yaw | 2 |
 | `stop()` | Stop all motion | 2 |
 | `follow(target, color)` | Follow a matching person or object | 3 |
 | `look_for(target, color)` | Scan; report if found and at what heading | 3 |
@@ -59,7 +57,7 @@ dug-bot/
 ├── python/
 │   ├── main.py         Entry point: starts everything, App.run() in try/finally (motors off)
 │   ├── mqtt_link.py    Connect to the broker, subscribe to cmd, publish replies and /status
-│   ├── brain.py        LLM Brick setup, system prompt, tool calling, call validation
+│   ├── brain.py        LLM Brick setup, system prompt, reading and running the plan
 │   ├── skills.py       The skill functions the LLM can call
 │   ├── vision.py       Detector callback, torso color check, current target
 │   ├── follow.py       Follow controller: steering, distance, lost-target search
@@ -68,7 +66,7 @@ dug-bot/
 │   ├── sketch.ino      Bridge functions: drive, led_text, led_face, IMU reads, pan (phase 5)
 │   └── sketch.yaml
 ├── tests/
-│   └── commands.json   ~20 test commands with the expected skill calls (phase 1)
+│   └── commands.json   Test commands with the expected skill calls (phase 1)
 └── laptop/
     └── mqtt_client.py  Send commands and watch replies from the laptop
 ```
@@ -87,22 +85,22 @@ pan angle is back to zero. Target heading = IMU yaw + pan angle.
 ### Phase 1: LLM
 - [x] Add the LLM Brick; download Qwen3.5-0.8B
 - [x] Hello test: one `chat()` call, log the reply and time
-- [ ] Stub skills that only log their calls
-- [ ] System prompt: Dug persona, rules, `cannot_do`
-- [ ] `tests/commands.json`: ~20 commands (easy, multi-step, impossible)
-- [ ] Run on Qwen3.5-0.8B: accuracy, seconds per command, RAM
-- [ ] Rerun on Gemma 3 1B
-- [ ] Pick the model
+- [x] Stub skills that only log their calls
+- [x] System prompt: skill list, one rule, 3 examples
+- [x] `tests/commands.json`: easy, multi-step and impossible commands
+- [x] Test on Qwen3.5-0.8B and Gemma 3 1B
+- [x] Pick the model: Qwen3.5-0.8B
+- [x] `brain.run()`: read the plan, skip bad lines, fill `{yaw}`, run skills
 
-**Pass:** most commands right (target set after the first run), acceptable speed, no crash on impossible requests.
+**Pass (met):** correct skill calls apart from harmless extra replies; "play a song" → `cannot_do`.
 
 ### Phase 2: Basic skills
 - [ ] MQTT: cmd topic, reply topic, `/status`
 - [ ] `mqtt_reply`, `cannot_do`
 - [ ] `led_text` (sketch + Bridge)
 - [ ] `get_yaw` (reuse step-counter IMU code)
-- [ ] `drive`, `turn`, `stop` (reuse door-to-door-service / sumo-wrestler motor code)
-- [ ] Safety: motors stop on shutdown; validate calls before running
+- [ ] `drive`, `turn_left`, `turn_right`, `stop` (reuse door-to-door-service / sumo-wrestler motor code)
+- [ ] Safety: motors stop on shutdown
 - [ ] Swap stubs for real skills
 
 **Pass:** "write Hi on the LED matrix and tell me over MQTT that it's done" works; "what's your yaw?" returns a number; `/status` replies instantly; "play a song" returns a reason.
