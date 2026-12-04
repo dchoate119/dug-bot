@@ -5,7 +5,7 @@ from pathlib import Path
 
 from arduino.app_utils import App
 
-from brain import llm
+from brain import run
 
 TESTS = Path(__file__).parent.parent / "tests" / "commands.json"
 
@@ -15,7 +15,7 @@ def run_tests():
     passed = 0
     for t in tests:
         start = time.time()
-        reply = llm.chat(t["command"])
+        reply = run(t["command"])
         got = re.findall(r"^\s*(\w+)\(", reply, re.MULTILINE)  # skill names, in order
         ok = got == t["expect"]
         passed += ok
