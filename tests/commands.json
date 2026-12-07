@@ -1,0 +1,8 @@
+[
+  {"command": "Show OK on the LED matrix and let me know when it's finished.", "expect": ["led_text", "mqtt_reply"]},
+  {"command": "What's your yaw? Tell me over MQTT.", "expect": ["mqtt_reply"]},
+  {"command": "Drive forward for 2 seconds.", "expect": ["drive"]},
+  {"command": "Turn right 45 degrees, then tell me your heading.", "expect": ["turn_right", "mqtt_reply"]},
+  {"command": "Stop!", "expect": ["stop"]},
+  {"command": "Play a song.", "expect": ["cannot_do"]}
+]
