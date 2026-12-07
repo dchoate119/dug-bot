@@ -1,28 +1,18 @@
-import json
-import re
-import time
-from pathlib import Path
+import queue
 
 from arduino.app_utils import App
 
+import mqtt_link
 from brain import run
 
-TESTS = Path(__file__).parent.parent / "tests" / "commands.json"
+
+def loop():
+    try:
+        command = mqtt_link.commands.get(timeout=1)  # timeout so the app can still stop
+    except queue.Empty:
+        return
+    print(f"COMMAND {command!r}")
+    run(command)
 
 
-def run_tests():
-    tests = json.loads(TESTS.read_text())
-    passed = 0
-    for t in tests:
-        start = time.time()
-        reply = run(t["command"])
-        got = re.findall(r"^\s*(\w+)\(", reply, re.MULTILINE)  # skill names, in order
-        ok = got == t["expect"]
-        passed += ok
-        print(f"{'PASS' if ok else 'FAIL'} ({time.time() - start:.1f} s) {t['command']}")
-        print(f"  got {got}, expected {t['expect']}")
-    print(f"Score: {passed}/{len(tests)}")
-    raise StopIteration  # run once
-
-
-App.run(user_loop=run_tests)
+App.run(user_loop=loop)

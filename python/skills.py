@@ -1,4 +1,6 @@
-"""Skills the LLM can call. Stubs for now: they only log the call."""
+"""Skills the LLM can call. Stubs for now, except mqtt_reply, which publishes."""
+
+import mqtt_link
 
 
 def led_text(text: str) -> str:
@@ -10,6 +12,7 @@ def led_text(text: str) -> str:
 def mqtt_reply(message: str) -> str:
     """Send a message back to the user over MQTT."""
     print(f"SKILL mqtt_reply({message!r})")
+    mqtt_link.publish(message)
     return "sent"
 
 
