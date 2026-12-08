@@ -28,6 +28,9 @@ User: Write Hi on the LED matrix and tell me when you are done.
 led_text("Hi")
 mqtt_reply("I am done")
 
+User: Drive forward for 2 seconds.
+drive(1, 2)
+
 User: Turn left 90 degrees and report your heading.
 turn_left(90)
 report_heading()

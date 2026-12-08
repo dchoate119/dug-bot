@@ -68,6 +68,14 @@
     /* side */
     #cam { display: block; width: 100%; aspect-ratio: 4 / 3; background: #0c111b; border-radius: 0 0 14px 14px;
            object-fit: cover; }
+    .matrix { display: grid; grid-template-columns: repeat(13, 1fr); gap: 5px; padding: 16px;
+              background: #0a0d14; }
+    .matrix i { aspect-ratio: 1; border-radius: 50%; background: #1c2233; transition: background .05s; }
+    .matrix i.on { background: #ff5a4a; box-shadow: 0 0 8px #ff5a4a; }
+    .led-cap { display: flex; align-items: center; gap: 8px; padding: 4px 16px 14px; color: var(--muted); font-size: 13px;
+               background: #0a0d14; border-radius: 0 0 14px 14px; }
+    .led-cap b { color: var(--text); font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .led-cap button { padding: 4px 10px; font-size: 12px; }
     .yaw { display: flex; align-items: center; gap: 16px; padding: 16px; }
     .dial { position: relative; width: 84px; height: 84px; border-radius: 50%; border: 2px solid var(--line);
             background: radial-gradient(circle, #1f2840, #121827); }
@@ -102,6 +110,12 @@
       <section class="card">
         <h2>Camera</h2>
         <img id="cam" alt="">
+      </section>
+
+      <section class="card">
+        <h2>LED matrix</h2>
+        <div class="matrix" id="matrix"></div>
+        <div class="led-cap">Last: <b id="ledText">–</b><button id="replay" disabled>Replay</button></div>
       </section>
 
       <section class="card">
@@ -201,6 +215,42 @@
       $('yaw').textContent = d.yaw;
       $('needle').style.transform = `rotate(${-d.yaw}deg)`;  // left (+) turns the needle counterclockwise
     });
+
+    // LED matrix mirror: 13 x 8 dots, scrolled one column every 70 ms like the sketch
+    const COLS = 13, ROWS = 8, SCROLL_MS = 70;
+    const dots = [];
+    for (let i = 0; i < COLS * ROWS; i++) $('matrix').appendChild(dots[i] = document.createElement('i'));
+    let scrollTimer = null, lastLed = '';
+
+    function textPixels(text) {
+      // Draw the text 7 px tall on a hidden canvas and keep the solid pixels
+      const c = document.createElement('canvas'), g = c.getContext('2d');
+      g.font = 'bold 8px monospace';
+      c.width = Math.ceil(g.measureText(text).width) + 1; c.height = ROWS;
+      g.font = 'bold 8px monospace'; g.textBaseline = 'top'; g.fillStyle = '#fff';
+      g.fillText(text, 0, 0);
+      const data = g.getImageData(0, 0, c.width, ROWS).data;
+      return { width: c.width, on: (x, y) => x >= 0 && x < c.width && data[(y * c.width + x) * 4 + 3] > 110 };
+    }
+
+    function playLed(text) {
+      clearInterval(scrollTimer);
+      const px = textPixels(text);
+      let offset = COLS;  // text starts just off the right edge, like the board
+      scrollTimer = setInterval(() => {
+        for (let y = 0; y < ROWS; y++)
+          for (let x = 0; x < COLS; x++) dots[y * COLS + x].classList.toggle('on', px.on(x - offset, y));
+        if (--offset < -px.width) { clearInterval(scrollTimer); dots.forEach(d => d.classList.remove('on')); }
+      }, SCROLL_MS);
+    }
+
+    ui.on_message('led', d => {
+      lastLed = d.text;
+      $('ledText').textContent = d.text;
+      $('replay').disabled = false;
+      playLed(d.text);
+    });
+    $('replay').onclick = () => lastLed && playLed(lastLed);
 
     const drive = (left, right) => ui.send_message('test_drive', { left, right });
     const servo = angle => ui.send_message('test_servo', { angle });

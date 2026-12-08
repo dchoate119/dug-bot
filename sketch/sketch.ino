@@ -6,6 +6,7 @@
 //   imu_check()         "found, whoami=0x.." or "not found at 0x68"
 //   imu_read()          "ax,ay,az,gx,gy,gz" in g and deg/s, "" if not found
 //   yaw()               heading in degrees since startup, left (CCW) is +, not wrapped
+//   led_text(text)      scroll text once across the 8x13 LED matrix (returns at once)
 //
 // Wiring:
 //   Motor driver  M1A D5, M1B D6 (left), M2A D3, M2B D10 (right)
@@ -16,6 +17,8 @@
 // Code copied from sumo-wrestler (motors, IMU) and impenetrable-safe (servo).
 
 #include <Wire.h>
+#include <ArduinoGraphics.h>  // before the matrix library, so it gets text support
+#include <Arduino_LED_Matrix.h>
 #include "Arduino_RouterBridge.h"
 
 // ---------- motors ----------
@@ -157,6 +160,38 @@ float yaw() {
     return yaw_deg;
 }
 
+// ---------- LED matrix text ----------
+// Scrolls one column per step from loop(). The library's own scroll blocks the
+// loop for the whole message, which would stall yaw, the watchdog and the servo.
+const unsigned long SCROLL_MS = 70;  // per column
+
+Arduino_LED_Matrix matrix;
+String scroll_text = "";
+int scroll_x = 0;         // left edge of the text; starts off the right side
+int scroll_end = 0;       // stop when scroll_x reaches this
+unsigned long last_scroll_ms = 0;
+
+// Exposed to Python
+void led_text(String text) {
+    scroll_text = text;
+    scroll_x = 13;
+    scroll_end = -(int)(text.length() * matrix.textFontWidth());
+}
+
+void update_scroll() {
+    if (scroll_text.length() == 0 || millis() - last_scroll_ms < SCROLL_MS) return;
+    last_scroll_ms = millis();
+    matrix.beginDraw();
+    matrix.clear();
+    if (scroll_x > scroll_end) {
+        matrix.text(scroll_text, scroll_x, 1);
+        scroll_x--;
+    } else {
+        scroll_text = "";  // done: leave the matrix blank
+    }
+    matrix.endDraw();
+}
+
 // ---------- main ----------
 void setup() {
     Monitor.begin(115200);
@@ -164,6 +199,11 @@ void setup() {
 
     pinMode(SERVO_PIN, OUTPUT);
     digitalWrite(SERVO_PIN, LOW);
+
+    matrix.begin();
+    matrix.textFont(Font_5x7);
+    matrix.stroke(0xFFFFFFFF);
+    matrix.clear();
 
     Wire.begin();
     Wire.beginTransmission(IMU_ADDR);
@@ -184,11 +224,13 @@ void setup() {
     Bridge.provide_safe("imu_check", imu_check);
     Bridge.provide_safe("imu_read", imu_read);
     Bridge.provide_safe("yaw", yaw);
+    Bridge.provide_safe("led_text", led_text);
     Monitor.println(imu_found ? "dug-bot: ready" : "dug-bot: ready, IMU not found");
 }
 
 void loop() {
     if (imu_found) update_yaw();
+    update_scroll();
     if (!stopped && millis() - last_cmd_ms > WATCHDOG_MS) {
         stop_motors();
         Monitor.println("watchdog: no drive command, motors stopped");

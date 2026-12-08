@@ -9,6 +9,7 @@ from arduino.app_peripherals.camera import Camera
 from arduino.app_utils import App
 
 import mqtt_link
+import skills
 from brain import run
 from hw import call
 
@@ -67,6 +68,7 @@ def camera_loop():
 count = 0  # numbers the log entries on the page
 # Commands run one at a time, so a reply always belongs to the current entry
 mqtt_link.on_publish = lambda text: ui.send_message("reply", {"id": count, "text": text})
+skills.on_led_text = lambda text: ui.send_message("led", {"text": text})
 
 
 def loop():

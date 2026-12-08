@@ -1,4 +1,4 @@
-"""Skills the LLM can call. Turn and LED skills are still stubs that only log."""
+"""Skills the LLM can call. Turn skills are still stubs that only log."""
 
 import time
 
@@ -6,9 +6,16 @@ import mqtt_link
 from hw import call
 
 
+on_led_text = None  # main.py sets this to mirror the matrix on the page
+
+
 def led_text(text: str) -> str:
     """Scroll text on the LED matrix."""
     print(f"SKILL led_text({text!r})")
+    text = str(text)[:60]
+    call("led_text", text)  # the sketch scrolls it on its own; returns at once
+    if on_led_text:
+        on_led_text(text)
     return "done"
 
 
