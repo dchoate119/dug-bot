@@ -8,17 +8,19 @@ through an LLM on the UNO Q, does the task and reports back.
 ## How it works
 
 ```
-MQTT cmd → main.py → LLM Brick → plan (skill calls as text) → brain.run() → skills → MQTT reply
+MQTT cmd / WebUI ─→ command queue → main.py → LLM Brick → plan (skill calls as text) → brain.run() → skills → MQTT reply + WebUI
 ```
 
+- MQTT: broker `test.mosquitto.org`, commands on `ME193/q/daniel/cmd`, replies on `ME193/q/daniel/reply`.
+- WebUI (`http://<board-ip>:7000`): chat with commands, replies and plans from both sources; camera feed; yaw compass; drive and servo test buttons.
+
 - The LLM writes its whole plan in one go, one skill call per line. `brain.run()` reads the lines and runs them; the model's text is never executed as code.
-- `{yaw}` in a message is filled in by our code from `get_yaw()`.
 - Following a person is a fast control loop that doesn't use the LLM.
 - `/status` is answered directly by the app, without the LLM.
 
 ## Open questions
 
-- Exact reply and status MQTT topics
+- `/status` topic
 - Pan actuator for the rotating camera base: servo or stepper
 
 ## LLM
@@ -36,7 +38,7 @@ Arduino's LLM Brick (`arduino:llm`) runs llama.cpp on the board. We use **Qwen3.
 | --- | --- | --- |
 | `mqtt_reply(message)` | Send a message back | 2 |
 | `led_text(text)` | Scroll text on the LED matrix | 2 |
-| `get_yaw()` | Current heading from the IMU (called by our code for `{yaw}`) | 2 |
+| `report_heading()` | Send the current IMU heading back | 2 |
 | `cannot_do(reason)` | Explain why a request can't be done | 2 |
 | `drive(speed, seconds)` | Drive forward or back | 2 |
 | `turn_left(degrees)` / `turn_right(degrees)` | Turn in place using IMU yaw | 2 |
@@ -56,20 +58,23 @@ dug-bot/
 ├── app.yaml            Bricks: llm (phase 1), video_object_detection (3), web_ui (4)
 ├── python/
 │   ├── main.py         Entry point: starts everything, App.run() in try/finally (motors off)
-│   ├── mqtt_link.py    Connect to the broker, subscribe to cmd, publish replies and /status
+│   ├── mqtt_link.py    Connect to the broker, queue commands, publish replies (/status later)
+│   ├── hw.py           Locked Bridge calls to the sketch
 │   ├── brain.py        LLM Brick setup, system prompt, reading and running the plan
 │   ├── skills.py       The skill functions the LLM can call
 │   ├── vision.py       Detector callback, torso color check, current target
 │   ├── follow.py       Follow controller: steering, distance, lost-target search
 │   └── status.py       What the bot is doing now, for /status
 ├── sketch/
-│   ├── sketch.ino      Bridge functions: drive, led_text, led_face, IMU reads, pan (phase 5)
+│   ├── sketch.ino      Bridge functions: drive, servo, IMU reads, yaw; later led_text, led_face, pan
 │   └── sketch.yaml
 ├── tests/
 │   └── commands.json   Test commands with the expected skill calls (phase 1)
-└── laptop/
-    └── mqtt_client.py  Send commands and watch replies from the laptop
+└── assets/
+    └── index.html      WebUI page (replaces the planned laptop MQTT client)
 ```
+
+Wiring: motors D5/D6 (left), D3/D10 (right); MG995 servo D9; MPU-6050 on SDA D20 / SCL D21.
 
 Rotating camera base (phase 5): `follow.py` splits into a fast camera loop that
 pans to keep the target centred, and a slower body loop that turns until the
@@ -90,18 +95,33 @@ pan angle is back to zero. Target heading = IMU yaw + pan angle.
 - [x] `tests/commands.json`: easy, multi-step and impossible commands
 - [x] Test on Qwen3.5-0.8B and Gemma 3 1B
 - [x] Pick the model: Qwen3.5-0.8B
-- [x] `brain.run()`: read the plan, skip bad lines, fill `{yaw}`, run skills
+- [x] `brain.run()`: read the plan, skip bad lines, run skills
 
 **Pass (met):** correct skill calls apart from harmless extra replies; "play a song" → `cannot_do`.
 
 ### Phase 2: Basic skills
-- [ ] MQTT: cmd topic, reply topic, `/status`
-- [ ] `mqtt_reply`, `cannot_do`
+- [x] MQTT: cmd and reply topics
+- [ ] `/status`
+- [x] `mqtt_reply`, `cannot_do` (cannot_do now replies over MQTT)
+- [x] WebUI: chat log with replies and plans, camera, yaw, hardware test panel
+- [x] Sketch: drive, servo, IMU (all tested on the robot)
+- [x] `get_yaw`: gyro z integrated in the sketch at 200 Hz, bias calibrated at startup
+- [ ] `drive`, `stop` skills on the real motors
+- [ ] `turn_left`, `turn_right` using yaw
 - [ ] `led_text` (sketch + Bridge)
-- [ ] `get_yaw` (reuse step-counter IMU code)
-- [ ] `drive`, `turn_left`, `turn_right`, `stop` (reuse door-to-door-service / sumo-wrestler motor code)
-- [ ] Safety: motors stop on shutdown
-- [ ] Swap stubs for real skills
+- [x] Safety: motors stop on shutdown, 200 ms watchdog in the sketch
+
+**Side note: LLM reliability (on hold).** Qwen3.5-0.8B gets the skill and numbers
+right for real commands but can't tell when nothing fits ("play me a song" →
+drive and turns) and keeps adding lines. Prompt tweaks only move the errors
+around (the "only say you did something…" rule broke "tell me your yaw"). The
+board only has this model and Gemma 3 1B. Planned fix, tested on the board:
+1. A llama.cpp grammar forces valid skill-call lines, at most 2 (no junk like `yaw 0`).
+2. A keyword check: a step only runs if the command has a matching word
+   (motion words for drive/turn/stop, yaw/heading for `report_heading`,
+   LED/show/write for `led_text`); otherwise reply "Sorry, I can't do that."
+3. Code writes the replies from what actually ran; `mqtt_reply` leaves the LLM's skill list.
+4. Every failed command goes in `tests/commands.json`; score each change on the whole set.
 
 **Pass:** "write Hi on the LED matrix and tell me over MQTT that it's done" works; "what's your yaw?" returns a number; `/status` replies instantly; "play a song" returns a reason.
 
@@ -119,7 +139,7 @@ pan angle is back to zero. Target heading = IMU yaw + pan angle.
 
 ### Phase 4: Extras
 - [ ] `led_face` (our own Dug-style art)
-- [ ] WebUI dashboard: camera feed with boxes, command, LLM plan, yaw
+- [ ] WebUI dashboard: detection boxes on the camera feed (feed, command, plan and yaw done in phase 2)
 - [ ] `guard` mode
 - [ ] `go_back` breadcrumb trail
 - [ ] Shake to stop (IMU)
