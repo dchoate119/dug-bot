@@ -6,23 +6,16 @@ import time
 import cv2
 from arduino.app_bricks.web_ui import WebUI
 from arduino.app_peripherals.camera import Camera
-from arduino.app_utils import App, Bridge
+from arduino.app_utils import App
 
 import mqtt_link
 from brain import run
+from hw import call
 
 ui = WebUI()
 ui.on_message("cmd", lambda sid, data: mqtt_link.commands.put(("web", data.get("text", ""))))
 
 # --- Hardware test panel ------------------------------------------------------
-bridge_lock = threading.Lock()  # page buttons and the IMU thread both call the sketch
-
-
-def call(name, *args):
-    with bridge_lock:
-        return Bridge.call(name, *args)
-
-
 def test_drive(left, right, seconds=1.0):
     """Drive for a set time, resending faster than the sketch's 200 ms watchdog."""
     print(f"TEST drive({left}, {right}) for {seconds} s")
@@ -46,7 +39,7 @@ def imu_loop():
     """Send IMU readings to the page 5 times a second."""
     print(f"IMU: {call('imu_check')}")
     while True:
-        ui.send_message("imu", {"values": call("imu_read")})
+        ui.send_message("imu", {"values": call("imu_read"), "yaw": round(call("yaw"), 1)})
         time.sleep(0.2)
 
 
@@ -72,6 +65,8 @@ def camera_loop():
 
 
 count = 0  # numbers the log entries on the page
+# Commands run one at a time, so a reply always belongs to the current entry
+mqtt_link.on_publish = lambda text: ui.send_message("reply", {"id": count, "text": text})
 
 
 def loop():

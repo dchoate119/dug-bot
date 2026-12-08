@@ -5,6 +5,7 @@
 //   servo(angle)        0..180; pulses for 0.8 s, then stops sending
 //   imu_check()         "found, whoami=0x.." or "not found at 0x68"
 //   imu_read()          "ax,ay,az,gx,gy,gz" in g and deg/s, "" if not found
+//   yaw()               heading in degrees since startup, left (CCW) is +, not wrapped
 //
 // Wiring:
 //   Motor driver  M1A D5, M1B D6 (left), M2A D3, M2B D10 (right)
@@ -118,6 +119,44 @@ String imu_read() {
     return s;
 }
 
+// ---------- yaw: integrate gyro z ----------
+const uint8_t REG_GYRO_ZOUT_H = 0x47;
+const unsigned long YAW_PERIOD_US = 5000;  // sample at 200 Hz
+const int BIAS_SAMPLES = 200;              // 1 s at startup; keep the robot still
+
+float gz_bias = 0;  // deg/s the gyro reads while still
+float yaw_deg = 0;
+unsigned long last_yaw_us = 0;
+
+float read_gz() {
+    request(REG_GYRO_ZOUT_H, 2);
+    uint8_t hi = Wire.read();
+    uint8_t lo = Wire.read();
+    return (int16_t)((hi << 8) | lo) / GYRO_LSB;
+}
+
+void calibrate_gz() {
+    float sum = 0;
+    for (int i = 0; i < BIAS_SAMPLES; i++) {
+        sum += read_gz();
+        delayMicroseconds(YAW_PERIOD_US);
+    }
+    gz_bias = sum / BIAS_SAMPLES;
+}
+
+void update_yaw() {
+    unsigned long now = micros();
+    if (now - last_yaw_us < YAW_PERIOD_US) return;
+    float dt = (now - last_yaw_us) / 1e6;  // real gap, so slow loops (servo pulses) still add up right
+    last_yaw_us = now;
+    yaw_deg += (read_gz() - gz_bias) * dt;
+}
+
+// Exposed to Python
+float yaw() {
+    return yaw_deg;
+}
+
 // ---------- main ----------
 void setup() {
     Monitor.begin(115200);
@@ -133,6 +172,8 @@ void setup() {
         write_reg(REG_PWR_MGMT_1, 0);  // wake from sleep
         write_reg(REG_GYRO_CONFIG, RANGE_MAX);
         write_reg(REG_ACCEL_CONFIG, RANGE_MAX);
+        calibrate_gz();
+        last_yaw_us = micros();
     }
 
     Bridge.begin();
@@ -142,10 +183,12 @@ void setup() {
     Bridge.provide_safe("servo", servo);
     Bridge.provide_safe("imu_check", imu_check);
     Bridge.provide_safe("imu_read", imu_read);
+    Bridge.provide_safe("yaw", yaw);
     Monitor.println(imu_found ? "dug-bot: ready" : "dug-bot: ready, IMU not found");
 }
 
 void loop() {
+    if (imu_found) update_yaw();
     if (!stopped && millis() - last_cmd_ms > WATCHDOG_MS) {
         stop_motors();
         Monitor.println("watchdog: no drive command, motors stopped");

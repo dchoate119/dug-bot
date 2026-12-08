@@ -5,47 +5,142 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>dug-bot</title>
   <style>
-    body { font-family: sans-serif; max-width: 680px; margin: 0 auto; padding: 20px; }
-    img { width: 100%; background: #222; aspect-ratio: 4 / 3; }
-    form { display: flex; gap: 8px; margin: 12px 0; }
-    input { flex: 1; font-size: 18px; padding: 8px; }
-    button { font-size: 18px; padding: 8px 16px; }
-    .entry { border-top: 1px solid #ddd; padding: 8px 0; }
-    .src { font-size: 12px; color: white; background: #888; padding: 1px 6px; border-radius: 4px; }
-    .src.mqtt { background: #36c; }
-    pre { margin: 4px 0 0; color: #333; white-space: pre-wrap; }
+    :root {
+      --bg: #0f1420; --card: #171e2e; --line: #263048; --text: #e6e9f0; --muted: #8a93a8;
+      --gold: #f2b544; --gold-dim: #3a2f17; --blue: #5b8def; --green: #3ecf8e; --red: #ef5b5b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+           font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    header { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
+    header h1 { margin: 0; font-size: 20px; letter-spacing: .3px; }
+    header h1 span { color: var(--gold); }
+    .pill { margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 99px;
+            background: #2a1c1c; color: var(--red); }
+    .pill.on { background: #13291f; color: var(--green); }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; padding: 20px 24px;
+           max-width: 1200px; margin: 0 auto; }
+    @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+    .card h2 { margin: 0; padding: 12px 16px; font-size: 13px; font-weight: 600; color: var(--muted);
+               text-transform: uppercase; letter-spacing: .8px; border-bottom: 1px solid var(--line); }
+    .side { display: flex; flex-direction: column; gap: 20px; }
+
+    /* chat */
+    .chat { display: flex; flex-direction: column; height: calc(100vh - 110px); min-height: 480px; }
+    #log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 18px; }
+    .empty { margin: auto; color: var(--muted); text-align: center; }
+    .you { align-self: flex-end; max-width: 75%; text-align: right; }
+    .you .bubble { background: var(--blue); color: white; border-radius: 16px 16px 4px 16px;
+                   padding: 9px 14px; display: inline-block; text-align: left; }
+    .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .src { font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .src.mqtt { color: var(--gold); }
+    .dug { display: flex; gap: 10px; align-self: flex-start; max-width: 80%; }
+    .avatar { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--gold);
+              object-fit: cover; }
+    .logo { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--gold); object-fit: cover; }
+    .reply { background: linear-gradient(160deg, #222b40, #1b2233); border: 1px solid #2f3a55;
+             border-left: 3px solid var(--gold); border-radius: 4px 16px 16px 16px;
+             padding: 10px 14px; box-shadow: 0 6px 18px rgba(0,0,0,.25); animation: pop .25s ease-out; }
+    .reply p { margin: 0; }
+    .reply p + p { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #33405e; }
+    .reply .none { color: var(--muted); font-style: italic; }
+    @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+    .dots span { display: inline-block; width: 7px; height: 7px; margin: 0 2px; border-radius: 50%;
+                 background: var(--gold); animation: bounce 1.2s infinite; }
+    .dots span:nth-child(2) { animation-delay: .15s; }
+    .dots span:nth-child(3) { animation-delay: .3s; }
+    @keyframes bounce { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-4px); } }
+    details { margin-top: 6px; font-size: 12px; color: var(--muted); }
+    summary { cursor: pointer; }
+    pre { margin: 6px 0 0; padding: 8px 10px; background: #0c111b; border-radius: 8px; color: #b9c2d6;
+          white-space: pre-wrap; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+    form { display: flex; gap: 10px; padding: 12px; border-top: 1px solid var(--line); }
+    input { flex: 1; background: #0c111b; color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+            padding: 11px 14px; font-size: 15px; outline: none; }
+    input:focus { border-color: var(--gold); }
+    button { background: #232c42; color: var(--text); border: 1px solid #33405e; border-radius: 10px;
+             padding: 9px 14px; font-size: 14px; cursor: pointer; }
+    button:hover { border-color: var(--gold); }
+    form button { background: var(--gold); color: #2b1d00; border: none; font-weight: 700; padding: 0 20px; }
+
+    /* side */
+    #cam { display: block; width: 100%; aspect-ratio: 4 / 3; background: #0c111b; border-radius: 0 0 14px 14px;
+           object-fit: cover; }
+    .yaw { display: flex; align-items: center; gap: 16px; padding: 16px; }
+    .dial { position: relative; width: 84px; height: 84px; border-radius: 50%; border: 2px solid var(--line);
+            background: radial-gradient(circle, #1f2840, #121827); }
+    .needle { position: absolute; left: 50%; top: 8px; width: 4px; height: 34px; margin-left: -2px;
+              background: var(--gold); border-radius: 2px; transform-origin: 50% 34px; transition: transform .2s; }
+    .yaw b { font-size: 32px; }
+    .yaw small { display: block; color: var(--muted); }
+    .raw { padding: 0 16px 14px; font: 12px ui-monospace, Menlo, Consolas, monospace; color: var(--muted); }
+    .tests { padding: 14px 16px; display: grid; gap: 10px; }
+    .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .row span { width: 48px; color: var(--muted); font-size: 13px; }
   </style>
 </head>
 <body>
-  <h1>dug-bot</h1>
-  <img id="cam" alt="camera">
-  <form id="form">
-    <input id="text" placeholder="Tell dug-bot what to do" autocomplete="off">
-    <button>Send</button>
-  </form>
-  <div id="log"></div>
+  <header>
+    <img class="logo" src="dug.jpg" alt="">
+    <h1><span>dug</span>-bot</h1>
+    <div class="pill" id="conn">offline</div>
+  </header>
 
-  <h2>Hardware test</h2>
-  <p>
-    Drive 1 s:
-    <button onclick="drive(150, 150)">Forward</button>
-    <button onclick="drive(-150, -150)">Back</button>
-    <button onclick="drive(-150, 150)">Left</button>
-    <button onclick="drive(150, -150)">Right</button>
-  </p>
-  <p>
-    Servo:
-    <button onclick="servo(0)">0°</button>
-    <button onclick="servo(90)">90°</button>
-    <button onclick="servo(180)">180°</button>
-  </p>
-  <p>IMU (ax, ay, az g · gx, gy, gz °/s): <code id="imu">waiting…</code></p>
+  <main>
+    <section class="card chat">
+      <h2>Talk to dug-bot</h2>
+      <div id="log"><div class="empty" id="empty">Send a command, or publish one to ME193/q/daniel/cmd.</div></div>
+      <form id="form">
+        <input id="text" placeholder="Tell dug-bot what to do…" autocomplete="off">
+        <button>Send</button>
+      </form>
+    </section>
+
+    <div class="side">
+      <section class="card">
+        <h2>Camera</h2>
+        <img id="cam" alt="">
+      </section>
+
+      <section class="card">
+        <h2>Heading</h2>
+        <div class="yaw">
+          <div class="dial"><div class="needle" id="needle"></div></div>
+          <div><b id="yaw">–</b><b>°</b><small>left is +</small></div>
+        </div>
+        <div class="raw" id="imu">IMU waiting…</div>
+      </section>
+
+      <section class="card">
+        <h2>Hardware test</h2>
+        <div class="tests">
+          <div class="row"><span>Drive</span>
+            <button onclick="drive(150, 150)">Forward</button>
+            <button onclick="drive(-150, -150)">Back</button>
+            <button onclick="drive(-150, 150)">Left</button>
+            <button onclick="drive(150, -150)">Right</button>
+          </div>
+          <div class="row"><span>Servo</span>
+            <button onclick="servo(0)">0°</button>
+            <button onclick="servo(90)">90°</button>
+            <button onclick="servo(180)">180°</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
 
   <script src="libs/socket.io.min.js"></script>
   <script src="libs/arduino.js"></script>
   <script>
     const ui = new WebUI();
     const $ = id => document.getElementById(id);
+    const log = $('log');
+
+    ui.on_connect(() => { $('conn').textContent = 'connected'; $('conn').className = 'pill on'; });
+    ui.on_disconnect(() => { $('conn').textContent = 'offline'; $('conn').className = 'pill'; });
 
     $('form').onsubmit = e => {
       e.preventDefault();
@@ -54,25 +149,61 @@
       $('text').value = '';
     };
 
+    const scrollDown = () => log.scrollTop = log.scrollHeight;
+
+    // One entry per command: your bubble, then dug-bot's reply bubble with the plan underneath
+    function entry(d) {
+      let el = $('entry' + d.id);
+      if (el) return el;
+      $('empty')?.remove();
+      el = document.createElement('div');
+      el.id = 'entry' + d.id;
+      el.innerHTML = `
+        <div class="you"><div class="bubble"></div>
+          <div class="meta"><span class="src"></span> · <span class="time"></span></div></div>
+        <div class="dug" style="margin-top:12px"><img class="avatar" src="dug.jpg" alt="">
+          <div><div class="reply"><div class="dots"><span></span><span></span><span></span></div></div>
+            <details hidden><summary>plan</summary><pre></pre></details></div></div>`;
+      el.querySelector('.bubble').textContent = d.command;
+      el.querySelector('.src').textContent = d.source;
+      el.querySelector('.src').classList.add(d.source);
+      el.querySelector('.time').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      log.appendChild(el);
+      scrollDown();
+      return el;
+    }
+
     ui.on_message('log', d => {
-      let div = $('entry' + d.id);  // first message adds the entry, the second fills in the plan
-      if (!div) {
-        div = document.createElement('div');
-        div.id = 'entry' + d.id;
-        div.className = 'entry';
-        div.innerHTML = `<span class="src ${d.source}"></span> <b></b><pre></pre>`;
-        div.querySelector('.src').textContent = d.source;
-        div.querySelector('b').textContent = d.command;
-        $('log').prepend(div);
-      }
-      div.querySelector('pre').textContent = d.plan;
+      const el = entry(d);
+      if (d.plan === 'thinking…') return;
+      const reply = el.querySelector('.reply');
+      reply.querySelector('.dots')?.remove();
+      if (!reply.querySelector('p')) reply.innerHTML = '<p class="none">No reply sent</p>';
+      const details = el.querySelector('details');
+      details.hidden = false;
+      details.querySelector('pre').textContent = d.plan;
+      scrollDown();
+    });
+
+    ui.on_message('reply', d => {
+      const reply = $('entry' + d.id)?.querySelector('.reply');
+      if (!reply) return;
+      const p = document.createElement('p');
+      p.textContent = d.text;
+      reply.insertBefore(p, reply.querySelector('.dots'));  // dots stay last while still thinking
+      scrollDown();
     });
 
     ui.on_message('frame', d => $('cam').src = 'data:image/jpeg;base64,' + d.jpeg);
 
+    ui.on_message('imu', d => {
+      $('imu').textContent = d.values ? 'raw ' + d.values : 'IMU not found';
+      $('yaw').textContent = d.yaw;
+      $('needle').style.transform = `rotate(${-d.yaw}deg)`;  // left (+) turns the needle counterclockwise
+    });
+
     const drive = (left, right) => ui.send_message('test_drive', { left, right });
     const servo = angle => ui.send_message('test_servo', { angle });
-    ui.on_message('imu', d => $('imu').textContent = d.values || 'not found');
   </script>
 </body>
 </html>

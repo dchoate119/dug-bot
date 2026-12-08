@@ -1,6 +1,9 @@
-"""Skills the LLM can call. Stubs for now, except mqtt_reply, which publishes."""
+"""Skills the LLM can call. Turn and LED skills are still stubs that only log."""
+
+import time
 
 import mqtt_link
+from hw import call
 
 
 def led_text(text: str) -> str:
@@ -19,7 +22,7 @@ def mqtt_reply(message: str) -> str:
 def get_yaw() -> float:
     """Get the robot's current heading (yaw) in degrees."""
     print("SKILL get_yaw()")
-    return 42.0  # fake until the IMU is wired in
+    return round(call("yaw") % 360, 1)  # the sketch tracks yaw; left turns increase it
 
 
 def report_heading() -> str:
@@ -30,12 +33,22 @@ def report_heading() -> str:
 def cannot_do(reason: str) -> str:
     """Use when no other skill can do the request. Explain why."""
     print(f"SKILL cannot_do({reason!r})")
+    mqtt_reply(f"I can't do that: {reason}")
     return "reported"
+
+
+MAX_DRIVE_S = 5  # cap so a bad plan can't run the robot away; commands run one at a time
 
 
 def drive(speed: float, seconds: float) -> str:
     """Drive straight. speed from -1 (full reverse) to 1 (full forward)."""
     print(f"SKILL drive({speed}, {seconds})")
+    pwm = int(max(-1.0, min(1.0, float(speed))) * 255)
+    end = time.monotonic() + max(0.0, min(float(seconds), MAX_DRIVE_S))
+    while time.monotonic() < end:
+        call("drive", pwm, pwm)  # resend faster than the sketch's 200 ms watchdog
+        time.sleep(0.1)
+    call("drive", 0, 0)
     return "done"
 
 
@@ -54,4 +67,5 @@ def turn_right(degrees: float) -> str:
 def stop() -> str:
     """Stop all motion."""
     print("SKILL stop()")
+    call("drive", 0, 0)
     return "stopped"

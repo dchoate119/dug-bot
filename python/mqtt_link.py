@@ -33,5 +33,10 @@ client.connect_async(BROKER, PORT)  # retries in the background if the network i
 client.loop_start()
 
 
+on_publish = None  # main.py sets this to show replies on the page
+
+
 def publish(text):
     client.publish(REPLY_TOPIC, text, qos=1)  # qos 1 is queued if sent before the connection is up
+    if on_publish:
+        on_publish(text)
