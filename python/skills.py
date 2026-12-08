@@ -22,6 +22,11 @@ def get_yaw() -> float:
     return 42.0  # fake until the IMU is wired in
 
 
+def report_heading() -> str:
+    """Send the robot's current heading back to the user over MQTT."""
+    return mqtt_reply(f"My heading is {get_yaw()}")
+
+
 def cannot_do(reason: str) -> str:
     """Use when no other skill can do the request. Explain why."""
     print(f"SKILL cannot_do({reason!r})")

@@ -12,7 +12,6 @@ MQTT cmd → main.py → LLM Brick → plan (skill calls as text) → brain.run(
 ```
 
 - The LLM writes its whole plan in one go, one skill call per line. `brain.run()` reads the lines and runs them; the model's text is never executed as code.
-- `{yaw}` in a message is filled in by our code from `get_yaw()`.
 - Following a person is a fast control loop that doesn't use the LLM.
 - `/status` is answered directly by the app, without the LLM.
 
@@ -36,7 +35,7 @@ Arduino's LLM Brick (`arduino:llm`) runs llama.cpp on the board. We use **Qwen3.
 | --- | --- | --- |
 | `mqtt_reply(message)` | Send a message back | 2 |
 | `led_text(text)` | Scroll text on the LED matrix | 2 |
-| `get_yaw()` | Current heading from the IMU (called by our code for `{yaw}`) | 2 |
+| `report_heading()` | Send the current IMU heading back | 2 |
 | `cannot_do(reason)` | Explain why a request can't be done | 2 |
 | `drive(speed, seconds)` | Drive forward or back | 2 |
 | `turn_left(degrees)` / `turn_right(degrees)` | Turn in place using IMU yaw | 2 |
@@ -90,7 +89,7 @@ pan angle is back to zero. Target heading = IMU yaw + pan angle.
 - [x] `tests/commands.json`: easy, multi-step and impossible commands
 - [x] Test on Qwen3.5-0.8B and Gemma 3 1B
 - [x] Pick the model: Qwen3.5-0.8B
-- [x] `brain.run()`: read the plan, skip bad lines, fill `{yaw}`, run skills
+- [x] `brain.run()`: read the plan, skip bad lines, run skills
 
 **Pass (met):** correct skill calls apart from harmless extra replies; "play a song" → `cannot_do`.
 

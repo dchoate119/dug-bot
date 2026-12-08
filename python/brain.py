@@ -5,7 +5,7 @@ from arduino.app_bricks.llm import LargeLanguageModel
 
 import skills
 
-SKILLS = {f.__name__: f for f in [skills.led_text, skills.mqtt_reply, skills.drive,
+SKILLS = {f.__name__: f for f in [skills.led_text, skills.mqtt_reply, skills.report_heading, skills.drive,
                                   skills.turn_left, skills.turn_right, skills.stop,
                                   skills.cannot_do]}
 
@@ -13,7 +13,8 @@ SYSTEM_PROMPT = """You are dug-bot, a small robot dog. You turn the user's reque
 
 Skills:
 led_text(text) - scroll text on the LED matrix
-mqtt_reply(message) - send a message back to the user; write {yaw} to include your heading
+mqtt_reply(message) - send a message back to the user
+report_heading() - tell the user your heading (yaw)
 drive(speed, seconds) - drive straight, speed -1 to 1
 turn_left(degrees) - turn left in place
 turn_right(degrees) - turn right in place
@@ -29,7 +30,10 @@ mqtt_reply("I am done")
 
 User: Turn left 90 degrees and report your heading.
 turn_left(90)
-mqtt_reply("My heading is {yaw}")
+report_heading()
+
+User: What's your heading?
+report_heading()
 
 User: Make me a sandwich.
 cannot_do("I have no arms")"""
@@ -47,8 +51,6 @@ def run(command):
             if name not in SKILLS:
                 raise ValueError("unknown skill")
             args = [ast.literal_eval(a) for a in call.args]
-            args = [a.replace("{yaw}", str(skills.get_yaw()))
-                    if isinstance(a, str) and "{yaw}" in a else a for a in args]
             SKILLS[name](*args)
         except Exception as e:
             if line.strip():

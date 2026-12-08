@@ -11,7 +11,7 @@ CMD_TOPIC = "ME193/q/daniel/cmd"
 REPLY_TOPIC = "ME193/q/daniel/reply"
 
 logger = Logger("dug-bot")
-commands = queue.Queue()  # main.py's loop takes commands from here
+commands = queue.Queue()  # (source, text) pairs; main.py's loop takes them from here
 
 
 def _on_connect(client, userdata, flags, reason_code, properties):
@@ -23,7 +23,7 @@ def _on_connect(client, userdata, flags, reason_code, properties):
 
 
 def _on_message(client, userdata, msg):
-    commands.put(msg.payload.decode(errors="replace"))
+    commands.put(("mqtt", msg.payload.decode(errors="replace")))
 
 
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
