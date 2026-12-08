@@ -3,6 +3,7 @@ import ast
 
 from arduino.app_bricks.llm import LargeLanguageModel
 
+import mqtt_link
 import skills
 
 SKILLS = {f.__name__: f for f in [skills.led_text, skills.mqtt_reply, skills.report_heading, skills.drive,
@@ -41,12 +42,15 @@ report_heading()
 User: Make me a sandwich.
 cannot_do("I have no arms")"""
 
+REPLYING = {"mqtt_reply", "report_heading", "cannot_do"}  # skills that already send a reply
+
 llm = LargeLanguageModel(system_prompt=SYSTEM_PROMPT, temperature=0, max_tokens=100)
 
 
 def run(command):
     """Ask the LLM for a plan, then run each valid skill call. Returns the plan text."""
     plan = llm.chat(command)
+    ran = []  # names of the skills that ran
     for line in plan.splitlines():
         try:
             call = ast.parse(line.strip(), mode="eval").body  # parse only, never executes
@@ -55,7 +59,11 @@ def run(command):
                 raise ValueError("unknown skill")
             args = [ast.literal_eval(a) for a in call.args]
             SKILLS[name](*args)
+            ran.append(name)
         except Exception as e:
             if line.strip():
                 print(f"SKIP {line.strip()!r}: {e}")
+    # Always answer: if the plan did things but never replied, say so from code
+    if ran and not set(ran) & REPLYING:
+        mqtt_link.publish("Done!")
     return plan

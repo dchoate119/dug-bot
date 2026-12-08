@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>dug-bot</title>
+  <title>Dug</title>
   <style>
     :root {
       --bg: #0f1420; --card: #171e2e; --line: #263048; --text: #e6e9f0; --muted: #8a93a8;
@@ -92,16 +92,16 @@
 <body>
   <header>
     <img class="logo" src="dug.jpg" alt="">
-    <h1><span>dug</span>-bot</h1>
+    <h1><span>Dug</span></h1>
     <div class="pill" id="conn">offline</div>
   </header>
 
   <main>
     <section class="card chat">
-      <h2>Talk to dug-bot</h2>
+      <h2>Talk to Dug</h2>
       <div id="log"><div class="empty" id="empty">Send a command, or publish one to ME193/q/daniel/cmd.</div></div>
       <form id="form">
-        <input id="text" placeholder="Tell dug-bot what to do…" autocomplete="off">
+        <input id="text" placeholder="Tell Dug what to do…" autocomplete="off">
         <button>Send</button>
       </form>
     </section>
@@ -165,7 +165,7 @@
 
     const scrollDown = () => log.scrollTop = log.scrollHeight;
 
-    // One entry per command: your bubble, then dug-bot's reply bubble with the plan underneath
+    // One entry per command: your bubble, then Dug's reply bubble with the plan underneath
     function entry(d) {
       let el = $('entry' + d.id);
       if (el) return el;

@@ -1,4 +1,4 @@
-"""Skills the LLM can call. Turn skills are still stubs that only log."""
+"""Skills the LLM can call."""
 
 import time
 
@@ -59,16 +59,41 @@ def drive(speed: float, seconds: float) -> str:
     return "done"
 
 
+TURN_PWM = 150        # spin power, same as the test buttons
+TURN_EARLY_DEG = 0    # stop this many degrees early to cancel overshoot; set from the TURN logs
+MAX_TURN_S = 6        # give up if the yaw never gets there (wheels slipping, IMU trouble)
+
+
+def _turn(degrees, sign):
+    """Spin in place until yaw has changed by degrees. sign +1 = left (yaw goes up), -1 = right."""
+    degrees = max(0.0, min(float(degrees), 720.0))
+    start = call("yaw")  # raw, not wrapped to 0-360, so the difference is simple
+    goal = max(0.0, degrees - TURN_EARLY_DEG)
+    end = time.monotonic() + MAX_TURN_S
+    turned = 0.0
+    while turned < goal and time.monotonic() < end:
+        call("drive", -sign * TURN_PWM, sign * TURN_PWM)  # left: left wheel back, right wheel forward
+        time.sleep(0.02)
+        turned = sign * (call("yaw") - start)
+    call("drive", 0, 0)
+    time.sleep(0.3)  # let it coast to a stop, then measure overshoot
+    final = sign * (call("yaw") - start)
+    timed_out = turned < goal
+    print(f"TURN asked {degrees:.0f}, turned {final:.1f} (overshoot {final - degrees:+.1f})"
+          + (" TIMED OUT" if timed_out else ""))
+    return "timed out" if timed_out else "done"
+
+
 def turn_left(degrees: float) -> str:
     """Turn left in place."""
     print(f"SKILL turn_left({degrees})")
-    return "done"
+    return _turn(degrees, +1)
 
 
 def turn_right(degrees: float) -> str:
     """Turn right in place."""
     print(f"SKILL turn_right({degrees})")
-    return "done"
+    return _turn(degrees, -1)
 
 
 def stop() -> str:
