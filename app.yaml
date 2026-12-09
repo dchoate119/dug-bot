@@ -5,4 +5,5 @@ bricks:
   - arduino:llm:
       model: llamacpp:Qwen3.5-0.8B-Q4_0
   - arduino:web_ui
+  - arduino:video_object_detection
 icon: 😀

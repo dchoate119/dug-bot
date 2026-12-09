@@ -2,6 +2,8 @@
 
 import time
 
+import color
+import follow
 import mqtt_link
 from hw import call
 
@@ -99,5 +101,17 @@ def turn_right(degrees: float) -> str:
 def stop() -> str:
     """Stop all motion."""
     print("SKILL stop()")
+    follow.stop()
     call("drive", 0, 0)
     return "stopped"
+
+
+def follow_me(color_name: str = "") -> str:
+    """Follow a person until stop(); with a color, the person wearing it."""
+    print(f"SKILL follow_me({color_name!r})")
+    name = color.parse(color_name) if color_name else None
+    if color_name and name is None:
+        mqtt_link.publish(f"I can't see the color {color_name!r}, so I'll follow anyone.")
+    follow.start(name)
+    mqtt_link.publish(f"Looking for the {name} shirt..." if name else "Looking for you...")
+    return "following"

@@ -7,7 +7,7 @@ import mqtt_link
 import skills
 
 SKILLS = {f.__name__: f for f in [skills.led_text, skills.mqtt_reply, skills.report_heading, skills.drive,
-                                  skills.turn_left, skills.turn_right, skills.stop,
+                                  skills.turn_left, skills.turn_right, skills.stop, skills.follow_me,
                                   skills.cannot_do]}
 
 SYSTEM_PROMPT = """You are dug-bot, a small robot dog. You turn the user's request into skill calls.
@@ -20,6 +20,7 @@ drive(speed, seconds) - drive straight, speed -1 to 1
 turn_left(degrees) - turn left in place
 turn_right(degrees) - turn right in place
 stop() - stop moving
+follow_me(color) - follow a person; color of their clothes, or "" for anyone
 cannot_do(reason) - use when no skill fits
 
 Reply only with skill calls, one per line.
@@ -39,16 +40,29 @@ report_heading()
 User: What's your heading?
 report_heading()
 
+User: Follow me.
+follow_me("")
+
+User: Follow the blue sweatshirt.
+follow_me("blue")
+
+User: Stop.
+stop()
+
 User: Make me a sandwich.
 cannot_do("I have no arms")"""
 
-REPLYING = {"mqtt_reply", "report_heading", "cannot_do"}  # skills that already send a reply
+REPLYING = {"mqtt_reply", "report_heading", "cannot_do", "follow_me"}  # skills that already send a reply
 
 llm = LargeLanguageModel(system_prompt=SYSTEM_PROMPT, temperature=0, max_tokens=100)
 
 
 def run(command):
     """Ask the LLM for a plan, then run each valid skill call. Returns the plan text."""
+    if command.strip().strip(".!").lower() == "stop":  # safety: never wait on the LLM to stop
+        skills.stop()
+        mqtt_link.publish("Stopped.")
+        return "stop()  (direct, no LLM)"
     plan = llm.chat(command)
     ran = []  # names of the skills that ran
     for line in plan.splitlines():
