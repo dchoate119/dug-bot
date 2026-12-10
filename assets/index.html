@@ -109,7 +109,11 @@
     <div class="side">
       <section class="card">
         <h2>Camera</h2>
-        <img id="cam" alt="">
+        <div style="position:relative">
+          <img id="cam" alt="">
+          <svg id="boxes" viewBox="0 0 640 480" preserveAspectRatio="none"
+               style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none"></svg>
+        </div>
       </section>
 
       <section class="card">
@@ -133,13 +137,17 @@
           <div class="row"><span>Drive</span>
             <button onclick="drive(150, 150)">Forward</button>
             <button onclick="drive(-150, -150)">Back</button>
-            <button onclick="drive(-150, 150)">Left</button>
-            <button onclick="drive(150, -150)">Right</button>
+            <button onclick="drive(-150, 150, 0.56)">Left 90°</button>
+            <button onclick="drive(150, -150, 0.56)">Right 90°</button>
           </div>
           <div class="row"><span>Servo</span>
             <button onclick="servo(0)">0°</button>
             <button onclick="servo(90)">90°</button>
             <button onclick="servo(180)">180°</button>
+          </div>
+          <div class="row"><span>Follow</span>
+            <button onclick="ui.send_message('test_follow', { on: true })">Follow</button>
+            <button onclick="ui.send_message('test_follow', { on: false })">Stop</button>
           </div>
         </div>
       </section>
@@ -210,6 +218,18 @@
 
     ui.on_message('frame', d => $('cam').src = 'data:image/jpeg;base64,' + d.jpeg);
 
+    // Detector boxes, in 640 x 480 camera pixels. Cleared after 1 s without an update.
+    let boxTimer = null;
+    ui.on_message('boxes', d => {
+      $('boxes').innerHTML = d.boxes.map(b =>
+        `<rect x="${b.x1}" y="${b.y1}" width="${b.x2 - b.x1}" height="${b.y2 - b.y1}"
+               fill="none" stroke="#3ddc84" stroke-width="4"/>
+         <text x="${b.x1 + 6}" y="${b.y1 + 26}" fill="#3ddc84" font-size="24" font-weight="700">
+           ${b.label} h=${b.y2 - b.y1} ${b.conf}</text>`).join('');
+      clearTimeout(boxTimer);
+      boxTimer = setTimeout(() => $('boxes').innerHTML = '', 1000);
+    });
+
     ui.on_message('imu', d => {
       $('imu').textContent = d.values ? 'raw ' + d.values : 'IMU not found';
       $('yaw').textContent = d.yaw;
@@ -252,7 +272,7 @@
     });
     $('replay').onclick = () => lastLed && playLed(lastLed);
 
-    const drive = (left, right) => ui.send_message('test_drive', { left, right });
+    const drive = (left, right, seconds = 1) => ui.send_message('test_drive', { left, right, seconds });
     const servo = angle => ui.send_message('test_servo', { angle });
   </script>
 </body>
