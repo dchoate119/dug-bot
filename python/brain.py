@@ -1,5 +1,7 @@
 """LLM setup: system prompt that asks for a plan of skill calls, then runs the plan."""
 import ast
+import threading
+import time
 
 from arduino.app_bricks.llm import LargeLanguageModel
 
@@ -55,6 +57,22 @@ cannot_do("I have no arms")"""
 REPLYING = {"mqtt_reply", "report_heading", "cannot_do", "follow_me"}  # skills that already send a reply
 
 llm = LargeLanguageModel(system_prompt=SYSTEM_PROMPT, temperature=0, max_tokens=100)
+busy = threading.Event()  # set while the LLM runs; main.py pauses the detector to free its CPU core
+
+
+def ask(text):
+    busy.set()
+    try:
+        return llm.chat(text)
+    finally:
+        busy.clear()
+
+
+def warm_up():
+    """Run one throwaway chat so the server caches the system prompt (~50 s) before the first real command."""
+    t = time.monotonic()
+    ask("Stop.")
+    print(f"LLM warm-up done in {time.monotonic() - t:.0f} s")
 
 
 def run(command):
@@ -63,7 +81,7 @@ def run(command):
         skills.stop()
         mqtt_link.publish("Stopped.")
         return "stop()  (direct, no LLM)"
-    plan = llm.chat(command)
+    plan = ask(command)
     ran = []  # names of the skills that ran
     for line in plan.splitlines():
         try:

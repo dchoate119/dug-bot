@@ -12,6 +12,7 @@ from arduino.app_utils import App
 import follow
 import mqtt_link
 import skills
+import brain
 from brain import run
 from hw import call
 
@@ -54,6 +55,23 @@ ui.on_message("test_follow", lambda sid, data: follow.start() if data.get("on") 
 # One camera, shared: the detector Brick starts it and reads it, the page thread reads it too
 camera = Camera(resolution=(640, 480), fps=15)
 detector = VideoObjectDetection(camera=camera, confidence=0.4, camera_preview=True)  # preview: frames for the color check
+
+
+class DetectorCamera:
+    """The detector's view of the camera: no frames while the LLM runs (unless following), so it frees its CPU core."""
+    def __init__(self, cam):
+        self._cam = cam
+
+    def capture(self):
+        if brain.busy.is_set() and not follow._running:
+            return None  # the Brick sleeps briefly and asks again
+        return self._cam.capture()
+
+    def __getattr__(self, name):
+        return getattr(self._cam, name)
+
+
+detector._camera = DetectorCamera(camera)  # the Brick reads self._camera on every frame
 
 det_times = []   # callback times in the last second, for the detection rate
 last_print = 0.0
@@ -123,6 +141,7 @@ def loop():
     ui.send_message("log", {**entry, "plan": run(command)})  # same id: the page updates the entry
 
 
+threading.Thread(target=brain.warm_up, daemon=True).start()
 threading.Thread(target=camera_loop, daemon=True).start()
 threading.Thread(target=imu_loop, daemon=True).start()
 try:
