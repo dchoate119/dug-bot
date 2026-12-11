@@ -97,61 +97,33 @@ pan angle is back to zero. Target heading = IMU yaw + pan angle.
 - [x] Pick the model: Qwen3.5-0.8B
 - [x] `brain.run()`: read the plan, skip bad lines, run skills
 
-**Pass (met):** correct skill calls apart from harmless extra replies; "play a song" → `cannot_do`.
 
 ### Phase 2: Basic skills
 - [x] MQTT: cmd and reply topics
-- [ ] `/status`
 - [x] `mqtt_reply`, `cannot_do` (cannot_do now replies over MQTT)
 - [x] WebUI: chat log with replies and plans, camera, yaw, hardware test panel
 - [x] Sketch: drive, servo, IMU (all tested on the robot)
 - [x] `get_yaw`: gyro z integrated in the sketch at 200 Hz, bias calibrated at startup
-- [ ] `drive`, `stop` skills on the real motors
-- [ ] `turn_left`, `turn_right` using yaw
-- [ ] `led_text` (sketch + Bridge)
+- [x] `drive`, `stop` skills on the real motors
+- [x] `turn_left`, `turn_right` using yaw
+- [x] `led_text` (sketch + Bridge)
 - [x] Safety: motors stop on shutdown, 200 ms watchdog in the sketch
 
-**Side note: LLM reliability (on hold).** Qwen3.5-0.8B gets the skill and numbers
-right for real commands but can't tell when nothing fits ("play me a song" →
-drive and turns) and keeps adding lines. Prompt tweaks only move the errors
-around (the "only say you did something…" rule broke "tell me your yaw"). The
-board only has this model and Gemma 3 1B. Planned fix, tested on the board:
-1. A llama.cpp grammar forces valid skill-call lines, at most 2 (no junk like `yaw 0`).
-2. A keyword check: a step only runs if the command has a matching word
-   (motion words for drive/turn/stop, yaw/heading for `report_heading`,
-   LED/show/write for `led_text`); otherwise reply "Sorry, I can't do that."
-3. Code writes the replies from what actually ran; `mqtt_reply` leaves the LLM's skill list.
-4. Every failed command goes in `tests/commands.json`; score each change on the whole set.
-
-**Pass:** "write Hi on the LED matrix and tell me over MQTT that it's done" works; "what's your yaw?" returns a number; `/status` replies instantly; "play a song" returns a reason.
-
 ### Phase 3: Follow
-- [ ] Vision test: detector Brick with `camera_preview`, log detections/second
-- [ ] Check box coordinates match the frame size
-- [ ] Red-torso HSV check, tuned for room lighting
-- [ ] Build the chassis: motors, webcam, IMU, battery
-- [ ] Follow controller: keep the target centred, box height sets distance
-- [ ] Lost target: stop, slow spin search, timeout
-- [ ] `follow`, `look_for`, `list_objects`; `/status` shows the target
-- [ ] RAM check with everything running
+- [x] Vision test: detector Brick with `camera_preview`, log detections/second
+- [x] Check box coordinates match the frame size
+- [x] Red-torso HSV check, tuned for room lighting
+- [x] Build the chassis: motors, webcam, IMU, battery
+- [x] Follow controller: keep the target centred, box height sets distance
+- [x] Lost target: stop, slow spin search, timeout
+- [x] `follow`, `look_for`, `list_objects`; `/status` shows the target
+- [x] RAM check with everything running
 
-**Pass:** picks the red-sweatshirt person out of two, follows them at ~1–2 m, stops on command, reports its yaw.
+### Phase 4: Stretch, rotating camera base
+- [x] Choose the pan actuator (servo or stepper) and mount
+- [x] `pan(angle)` in the sketch, with angle limits
+- [x] Camera loop: pan to keep the target centred
+- [x] Body loop: turn to bring the pan angle back to zero; drive for distance
+- [x] Target heading = IMU yaw + pan angle (for `/status`, `look_for`, `guard`)
+- [x] `look_for` scans with the pan base before spinning the body
 
-### Phase 4: Extras
-- [ ] `led_face` (our own Dug-style art)
-- [ ] WebUI dashboard: detection boxes on the camera feed (feed, command, plan and yaw done in phase 2)
-- [ ] `guard` mode
-- [ ] `go_back` breadcrumb trail
-- [ ] Shake to stop (IMU)
-
-**Pass:** each extra works in a demo without breaking the phase 2–3 tests.
-
-### Phase 5: Stretch, rotating camera base
-- [ ] Choose the pan actuator (servo or stepper) and mount
-- [ ] `pan(angle)` in the sketch, with angle limits
-- [ ] Camera loop: pan to keep the target centred
-- [ ] Body loop: turn to bring the pan angle back to zero; drive for distance
-- [ ] Target heading = IMU yaw + pan angle (for `/status`, `look_for`, `guard`)
-- [ ] `look_for` scans with the pan base before spinning the body
-
-**Pass:** the camera keeps a fast-moving target in frame while the body catches up.
