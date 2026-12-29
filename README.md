@@ -41,13 +41,12 @@ report_heading()
 | --- | --- |
 | <img src="docs/no_case2.png" height="350"> | <img src="docs/real.jpg" height="350"> |
 
-| Part | Pins |
-| --- | --- |
-| Arduino UNO Q | |
-| 2 drive motors + motor driver | D5/D6 (left), D3/D10 (right) |
-| MG995 servo, pans the camera | D9 |
-| MPU-6050 IMU | SDA D20, SCL D21 |
-| USB webcam | |
+- Arduino UNO Q
+- 2 DC gear motors
+- Cytron Maker Drive motor driver
+- MG995 servo, pans the camera
+- MPU-6050 IMU
+- USB webcam
 
 ## LLM
 
