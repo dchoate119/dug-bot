@@ -19,19 +19,7 @@ https://github.com/user-attachments/assets/c1621c3f-62fc-41cc-a46a-b4c8adbd015a
 
 **NOTE: Parts of CAD design and code created using Generative AI (claude + claude clode)**
 
-```mermaid
-flowchart LR
-    U["You<br/>MQTT or web page"] -->|command| L
-    subgraph Q["Arduino UNO Q"]
-        L["LLM<br/>writes a plan"] -->|skill calls| S["Skills<br/>drive, turn, LED"]
-        S -->|follow_me| F["Follow loop<br/>10 Hz"]
-        D["Person detector<br/>+ shirt color"] --> F
-        S --> M["Microcontroller<br/>motors, servo, IMU"]
-        F --> M
-    end
-    C["Webcam"] --> D
-    S -->|reply| U
-```
+![System diagram](docs/system.png)
 
 The LLM turns a command into skill calls, one per line. For example, "Turn left
 90 degrees and report your heading" becomes:
