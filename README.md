@@ -1,14 +1,24 @@
-# dug-bot
+# Dug-Bot
 
 An LLM-powered tracker robot inspired by Dug from *Up*. It takes plain-English
 commands over MQTT ("follow the person in the red sweatshirt"), runs them
 through an LLM on the UNO Q, does the task and reports back.
 
 
+## Demo
+
+**Full demo** (4x speed)
+
+![Full demo](docs/demo_full.gif)
+
+**Following outdoors** (2x speed)
+
+https://github.com/user-attachments/assets/c1621c3f-62fc-41cc-a46a-b4c8adbd015a
+
 ## How it works
 
 ```
-MQTT cmd / WebUI ─→ command queue → main.py → LLM Brick → plan (skill calls as text) → brain.run() → skills → MQTT reply + WebUI
+MQTT cmd / WebUI → command queue → main.py → LLM Brick → plan (skill calls as text) → brain.run() → skills → MQTT reply + WebUI
 ```
 
 - MQTT: broker `test.mosquitto.org`, commands on `ME193/q/daniel/cmd`, replies on `ME193/q/daniel/reply`.
